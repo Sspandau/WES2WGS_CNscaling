@@ -37,7 +37,6 @@ python3 /home/sspandau/WES2WGS_CNscaling/scripts/scale_WES_tracks_withmatchedWGS
     --wes_dir "$WES_DIR" \
     --wgs_bam "$WGS_BAM" \
     --output_dir "$OUTPUT_DIR" \
-    --temp_dir "$TEMP_DIR" \
-    --min_mapq 20
+    --temp_dir "$TEMP_DIR"
 
 echo "Finished processing sample: $SAMPLE"

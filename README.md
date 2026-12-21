@@ -167,7 +167,6 @@ python3 $S/scale_WES_tracks_withmatchedWGS.py \
   --wes_dir /path/to/WES/SAMPLE/ \
   --wgs_bam /path/to/WGS/SAMPLE.cram \
   --reference_fasta $REF \
-  --min_mapq 20 \
   --output_dir scaled_output/SAMPLE/offtarget_scaled_output \
   --temp_dir /scratch/tmp/SAMPLE \
   -t 4
@@ -176,7 +175,7 @@ python3 $S/scale_WES_tracks_withmatchedWGS.py \
 - `--wes_dir` processes **every** `*.bam` in the folder and names each output after the
   BAM basename up to the first `.`. Use one sample per output folder, named after the sample.
 - `--reference_fasta` is needed when the WGS input is a CRAM.
-- `--min_mapq 20` (the default) matches the MAPQ filter used for the PoN.
+- `--min_mapq` defaults to 15. The PoN (step 3) counts reads with MAPQ ≥ 20.
 - Keep `--temp_dir` outside the repo. mosdepth writes several files per sample there.
 
 **Output: `<name>_off_target_copy_ratios.tsv`**
@@ -502,9 +501,6 @@ seconds. It has no `--tune`, only a train / holdout split: build the manifests w
 
 Fixes that can change results compared with earlier runs:
 
-- **MAPQ:** `scale_WES_tracks_withmatchedWGS.py` now defaults to `--min_mapq 20`, the
-  same filter the PoN uses (`count_matrix_WGS.py`). It was 15, so off-target depths from
-  earlier runs counted some reads with MAPQ 15–19 that the PoN excluded.
 - **Zero-depth normals:** `count_matrix_WGS.py` now drops a normal sample whose autosomal
   median depth is 0. Before, the sample stayed in the matrix unnormalized, and
   `WGS2PoN.py` then failed looking up its scale.
@@ -529,7 +525,7 @@ Fixes that don't change results:
   what `cn_like_from_track` gives; the fallback if probing fails is now 1, not 2.
 - `slurm/scaling_WES_CCLE_slurm.sh`: calls `scale_WES_tracks_withmatchedWGS.py` (it named
   a file that doesn't exist), writes mosdepth files to `<output_dir>/tmp` instead of the
-  current folder, and passes `--min_mapq 20`. `slurm/wrapper_scaling_WES_ccle.sh` now
+  current folder. `slurm/wrapper_scaling_WES_ccle.sh` now
   submits the job script next to it, wherever it's run from.
 
 ---

@@ -29,7 +29,7 @@ decode CRAM inputs from directly -- no behavior change for BAM inputs, and no
 behavior change at all if --reference_fasta is omitted.
 '''
 
-def run_mosdepth(bam_path, bed_path, output_prefix, threads=4, min_mapq=20, reference_fasta=None):
+def run_mosdepth(bam_path, bed_path, output_prefix, threads=4, min_mapq=15, reference_fasta=None):
     """
     Runs mosdepth to pull clean window read counts.
     Filters: MAPQ >= min_mapq (excludes individual reads with low mapping
@@ -256,11 +256,10 @@ def main():
                         "without internet egress.")
     p.add_argument("-t", metavar="INT", type=int,
                    default=4, help="Threads per mosdepth run")
-    p.add_argument("--min_mapq", metavar="INT", type=int, default=20,
+    p.add_argument("--min_mapq", metavar="INT", type=int, default=15,
                    help="Minimum per-read mapping quality (MAPQ) passed to mosdepth. "
                         "Reads below this are excluded from depth counting entirely, "
-                        "before any window-level aggregation. Default: 20, matching the "
-                        "MAPQ filter count_matrix_WGS.py uses to build the PoN")
+                        "before any window-level aggregation. Default: 15")
     p.add_argument("--output_dir", required=True,
                    help="Output directory for per-sample copy ratio TSVs")
     p.add_argument("--temp_dir", required=True,
