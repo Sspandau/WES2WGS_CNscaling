@@ -352,7 +352,7 @@ Writes `manifests/pooled.{train,eval,test,all,problems}.tsv` with columns
 `pooled.problems.tsv` for samples that were left out and why.
 
 The default pattern and columns (`*_on_target_depth.tsv`, `raw_wes_depth`,
-`wgs_tumor_depth`) are for legacy mosdepth on-target files. Always pass the CNVkit flags above.
+`wgs_tumor_depth`) are for an older mosdepth-based on-target format. Always pass the CNVkit flags above.
 
 ### 10. Tune and fit the `exp2_cnlike` threshold
 
@@ -458,7 +458,7 @@ two depth cutoffs (region means are in `samples_used_*.tsv`):
   shared threshold isn't treating the two regions equally.
 
 SLURM: `compare_wes_wgs_overlap_grad_pooled_on_off_tuning_slurm.sh` (and the
-`filterall` variant) runs steps 9–10. As written it uses the legacy on-target columns,
+`filterall` variant) runs steps 9–10. As written it uses the older mosdepth on-target columns,
 all three experiments and a 288- or 432-combination grid. Edit the on-target
 pattern/columns, `--experiments`, and `TUNE` to match the command above.
 
@@ -476,9 +476,8 @@ pattern/columns, `--experiments`, and `TUNE` to match the command above.
 ## Known issues
 
 1. **`compute_window_covariates.py`**: `import numpy as np` was swallowed by a damaged
-   docstring, so `compute_gap_covariates` fails with `NameError`. Add the import, or use
-   `scripts/archive/compute_window_covariates.py` (GC, mappability, distance only, which
-   is enough for the PoN).
+   docstring, so `compute_gap_covariates` fails with `NameError`. Add the import at the
+   top of the file.
 2. **`compare_wes_wgs_overlap.py`** crashes at line 190 (`.dropna()` on a numpy array;
    fix by wrapping in `pd.Series(...)`). Even when fixed, its grid has no bounds on the
    fraction of bins called and can return near-trivial thresholds. Its helper functions
@@ -489,7 +488,7 @@ pattern/columns, `--experiments`, and `TUNE` to match the command above.
 4. **MAPQ mismatch:** the PoN uses MAPQ ≥ 20 (hardcoded in `count_matrix_WGS.py`); the
    scaling script defaults to 15. Pass `--min_mapq 20`.
 5. **On-target defaults:** the step 9 manifest builders and the step 10 SLURM scripts
-   default to the legacy mosdepth on-target files and columns. Pass the CNVkit pattern
+   default to the older mosdepth on-target files and columns. Pass the CNVkit pattern
    and columns.
 6. **Recurrent-mask script names:** only the `_wgstreemodel` and `_bayes` versions of
    `optimize_recurrent_amplification_threshold*.py` write
@@ -501,24 +500,6 @@ pattern/columns, `--experiments`, and `TUNE` to match the command above.
 8. **Hardcoded paths:** SLURM scripts and wrappers contain cluster-specific paths
    (`/home/sspandau/...`, `/metropolis/...`, `/nucleus/...`, `/pedigree2/...`) and conda
    env names (`wes2wgs`, `wes_cnv`, `cfamp`). Edit them before use.
-
----
-
-## Legacy (not used by the current pipeline)
-
-On-target depth used to come from mosdepth over tiled target windows. That route is
-retired in favor of CNVkit:
-
-- `define_ontarget_windows.py`: by default drops any target fragment shorter than
-  `min_frac × window_size` (2,500 bp), which removes most exons. Files made this way
-  have only a few hundred windows per sample. Don't mix them with CNVkit on-target files.
-- `extract_ontarget_depth.py`: **does not contain the extractor.** It was overwritten
-  in commit `db83534` with a copy of `compare_wes_wgs_overlap_grad_pooled_on_off.py`.
-  The last working extractor is in commit `f0bece1`.
-- `wrapper_extract_ontarget_depth.sh`, `extract_ontarget_depth_slurm.sh`: call the
-  extractor above and fail.
-
-Other earlier versions: `scale_WES.py`, `scale_WES_tracks.py`, `scripts/archive/`.
 
 ---
 
@@ -537,3 +518,7 @@ Not part of the core path above:
   `replot_optimization_histograms.py`, `diagnose_missing_orange_bins.py`, `myc_amplicon_bins.py`
 - Manifest builders: `build_ccle_manifest.py`, `make_pooled_overlap_manifest.sh`
 - Tree-model experiments: `prepare_feats_wgs_treemodel.py`, `train_wgs_depth_treemodel.py`
+
+Earlier versions and archived work (the mosdepth on-target route, older scaling
+scripts, `scripts/archive/` and the pooled GAM bias model in `models/`) are kept on the
+`genomequery_dev` branch and are not part of `main`.

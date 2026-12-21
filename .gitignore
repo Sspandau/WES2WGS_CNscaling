@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+
+# mosdepth outputs and temp files
+*.mosdepth.*
+*.regions.bed.gz
+*.regions.bed.gz.csi
+*.per-base.bed.gz*
