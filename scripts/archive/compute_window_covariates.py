@@ -82,6 +82,7 @@ def compute_dist_to_target(windows_bed_path, targets_bed_path):
     print(f"    -> Parsed distances for {len(df)} windows.")
     return df[['name', 'distance']].rename(columns={'name': 'window_id', 'distance': 'dist_to_target'})
 
+
 def main():
     p = argparse.ArgumentParser(description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
