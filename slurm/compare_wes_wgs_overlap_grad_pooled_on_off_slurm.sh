@@ -15,7 +15,7 @@
 #     40% held out and scored at the thresholds found on the 60%
 #
 # Submit from anywhere, after the clustering jobs finish:
-#   sbatch ~/WES2WGS_CNscaling/scripts/run_pooled_onoff_experiments_slurm.sh
+#   sbatch ~/WES2WGS_CNscaling/slurm/compare_wes_wgs_overlap_grad_pooled_on_off_slurm.sh
 #   (or chain it -- see the --dependency note at the bottom)
 
 set -euo pipefail
@@ -116,5 +116,5 @@ echo "   summary.tsv: one row per experiment x metric (thresholds, train + holdo
 # --------------------------------------------------------------------------
 # Chain after the clustering jobs (job name 'genomic_cluster'):
 #   ids=$(squeue -u "$USER" -h -n genomic_cluster -o %i | paste -sd:)
-#   sbatch --dependency=afterany:${ids} ~/WES2WGS_CNscaling/scripts/run_pooled_onoff_experiments_slurm.sh
+#   sbatch --dependency=afterany:${ids} ~/WES2WGS_CNscaling/slurm/compare_wes_wgs_overlap_grad_pooled_on_off_slurm.sh
 # --------------------------------------------------------------------------

@@ -2,15 +2,14 @@
 #SBATCH --job-name=pooled_onoff_experiments
 #SBATCH --output=/home/sspandau/logs/%x_%j.out
 #SBATCH --error=/home/sspandau/logs/%x_%j.err
-#SBATCH --time=96:00:00
+#SBATCH --time=72:00:00
 #SBATCH --cpus-per-task=8
 #SBATCH --mem=64G
 
 # Pooled on+off-target WES-vs-WGS overlap experiments, GRADIENT-DESCENT search, train / eval / test:
 #   - CN-like per region (off-target mean over bins > 0, on-target mean over all bins)
-#   - ALL recurrent bins removed (KEEP_MASKED_IN_CLUSTERS=off, also inside clusters), then
+#   - recurrent-bin mask, EXCEPT bins inside the sample's clusters (KEEP_MASKED_IN_CLUSTERS), then
 #     off-target bins outside each sample's clusters dropped
-#   - CN-like floor tuned over 3, 4 and 5
 #   - Exp 1 (separate on/off WES thresholds, raw + CN-like) and Exp 2 (shared CN-like WES threshold)
 #   - thresholds found by Adam on a smooth surrogate (best = highest hard score among eligible steps)
 #   - CN-like floor (--min-cn-like, tuned via TUNE): CN-like thresholds >= floor; in the RAW experiment
@@ -20,7 +19,7 @@
 #   - EVAL  (20%): picks the best constraint combo (TUNE)
 #   - TEST  (20%): scored once at the final choice -- report this number
 #
-#   sbatch ~/WES2WGS_CNscaling/scripts/compare_wes_wgs_overlap_grad_pooled_on_off_tuning_fullmask_cn3to5_slurm.sh
+#   sbatch ~/WES2WGS_CNscaling/slurm/compare_wes_wgs_overlap_grad_pooled_on_off_tuning_slurm.sh
 
 set -euo pipefail
 
@@ -42,7 +41,7 @@ MASK_REGIONS="/metropolis/projects/sspandau/depmap/best_combo_recurrent_orange_o
 #   both      = on- and off-target bins overlapping a cluster interval escape the mask
 #   offtarget = only off-target bins (= no mask for the scored off-target bins)
 #   off       = mask everything (previous behaviour)
-KEEP_MASKED_IN_CLUSTERS="off"         # mask every recurrent bin, inside clusters too
+KEEP_MASKED_IN_CLUSTERS="both"
 
 TRAIN_FRAC=0.6
 EVAL_FRAC=0.2             # test = 1 - TRAIN_FRAC - EVAL_FRAC
@@ -59,11 +58,11 @@ GD_ARGS="--n-steps 100 --n-starts 5 --lr 0.2 --temp 0.1 --seed 0 --count-penalty
 #   optimizer   : lr, temp, n_steps, n_starts
 # Runtime grows with (number of combos) x (n_starts x n_steps): one search at 5 starts x 100 steps
 # takes ~1 min on the ~440k-bin training pool, and every combo is searched for all 6
-# experiment x metric pairs. The setting below is 432 combos -> roughly 55-65 h. Each extra value
-# multiplies that, so keep --time in mind (96 h here); n_steps=200 or n_starts=10 doubles a search.
-TUNE="max_frac=0.01,0.05,0.10 min_bins=100,1000 min_samples=10,50 min_cn_like=3,4,5 lr=0.1,0.2 temp=0.05,0.1,0.25 n_steps=100 n_starts=5,10"
+# experiment x metric pairs. The setting below is 288 combos -> roughly 30-40 h. Each extra value
+# multiplies that, so keep --time in mind (72 h); n_steps=200 or n_starts=10 doubles a search.
+TUNE="max_frac=0.01,0.05,0.10 min_bins=100,1000 min_samples=10,50 min_cn_like=4,5 lr=0.1,0.2 temp=0.05,0.1,0.25 n_steps=100 n_starts=5,10"
 
-OUTDIR="/metropolis/projects/sspandau/depmap/pooled_grad_onoff_clustered_experiments_macro_tuning_fullmask_cn3to5"
+OUTDIR="/metropolis/projects/sspandau/depmap/pooled_grad_onoff_clustered_experiments_macro_tuning_keepclustered"
 MANIFEST_PREFIX="${OUTDIR}/manifests/pooled"
 N_JOBS="${SLURM_CPUS_PER_TASK:-1}"
 # --------------------------------------------------------------------------

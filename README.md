@@ -15,8 +15,13 @@ agrees with WGS.
   training set, its settings are tuned on an eval set, and the result is scored once on
   a test set.
 
-All scripts live in `scripts/`. Bundled reference files are in `data/`
-(`GRCh38_chr_size.tsv`, `v5_offtargets_25kb.bed`).
+**Repository layout**
+
+| Folder | Contents |
+|---|---|
+| `scripts/` | the pipeline scripts (all commands below run these) |
+| `slurm/` | SLURM job scripts and batch-submission wrappers for the lab cluster. They contain hardcoded cluster paths and conda env names; edit them before use. |
+| `data/` | bundled reference files (`GRCh38_chr_size.tsv`, `v5_offtargets_25kb.bed`) |
 
 ---
 
@@ -187,7 +192,7 @@ python3 $S/scale_WES_tracks_withmatchedWGS.py \
 | `mask_rejected` | any of the flags above (dropped by steps 6 and 10) |
 | `log2_ratio` | log2 of `depth_scaled_ratio` (NaN where `mask_rejected = 1`) |
 
-SLURM: `scaling_WES_CCLE_slurm.sh <SAMPLE>` / `wrapper_scaling_WES_ccle.sh`
+SLURM: `slurm/scaling_WES_CCLE_slurm.sh <SAMPLE>` / `slurm/wrapper_scaling_WES_ccle.sh`
 (edit hardcoded paths first, and see *Known issues*).
 
 ### 6. Find recurrent regions to mask (cohort)
@@ -252,9 +257,9 @@ python3 $S/optimize_recurrent_amplification_threshold_wgstreemodel.py \
 # --orange-categories    default ecDNA,BFB,CNC,FAN
 ```
 
-Use the `_wgstreemodel` version even though you aren't using a tree model. Given
-`--manifest` (or `--wes-root`/`--aa-root`) it runs on the copy-ratio TSVs, and it is the
-version that writes the mask file. `optimize_recurrent_amplification_threshold.py` does not.
+Despite its name, this script doesn't need a tree model: given `--manifest` (or
+`--wes-root`/`--aa-root`) it runs directly on the copy-ratio TSVs. The tree-model input
+(`--cv-csv`) is an optional alternative mode.
 
 **Outputs (`--outdir`):**
 
@@ -272,12 +277,10 @@ bins that also overlap an AC amplicon in some sample (`overlaps_orange = True`).
 those would hide real amplicons, which is why step 10 uses
 `--keep-masked-in-clusters both` (masked bins inside a sample's own clusters are kept).
 
-SLURM: `run_recurrent_bin_opt_DepMap_CCLE_slurm.sh`. Before running the search it
+SLURM: `slurm/run_recurrent_bin_opt_DepMap_CCLE_slurm.sh`. Before running the search it
 matches WES sample names to AA samples across several AA folders and AC runs, links
 everything into one shared naming scheme, and writes `sample_matching_report.tsv`.
-Use it when your WES and AA/AC sample names don't line up. Bayesian-optimization
-variant: `optimize_recurrent_amplification_threshold_bayes.py` /
-`run_recurrent_bin_opt_bayes_DepMap_CCLE_slurm.sh`.
+Use it when your WES and AA/AC sample names don't line up.
 
 ### 7. Find off-target clusters (per sample)
 
@@ -294,7 +297,7 @@ python3 $S/genomic_cluster_upscaleddepth.py \
 # optional: --compare-wgs-input <same file> --compare-wgs-column wgs_tumor_depth --compare-rebin-to 25000
 ```
 
-SLURM: `genomic_cluster_CCLE_slurm.sh INPUT_TSV [MASK_REGIONS] [WGS_INPUT] [WGS_COLUMN]`
+SLURM: `slurm/genomic_cluster_CCLE_slurm.sh INPUT_TSV [MASK_REGIONS] [WGS_INPUT] [WGS_COLUMN]`
 writes to `<prefix>_cluster_results/` next to the input.
 
 ---
@@ -457,19 +460,18 @@ two depth cutoffs (region means are in `samples_used_*.tsv`):
   (`n_wes_pos_ontarget` vs `n_wes_pos_offtarget` in the per-sample tables), a single
   shared threshold isn't treating the two regions equally.
 
-SLURM: `compare_wes_wgs_overlap_grad_pooled_on_off_tuning_slurm.sh` (and the
+SLURM: `slurm/compare_wes_wgs_overlap_grad_pooled_on_off_tuning_slurm.sh` (and the
 `filterall` variant) runs steps 9–10. As written it uses the older mosdepth on-target columns,
 all three experiments and a 288- or 432-combination grid. Edit the on-target
 pattern/columns, `--experiments`, and `TUNE` to match the command above.
 
-### Alternatives
+### Alternative: exact grid instead of gradient descent
 
-- **Exact grid instead of gradient descent:** `compare_wes_wgs_overlap_grad_pooled_on_off.py`
-  takes the same inputs and `--experiments exp2_cnlike`, scores every threshold pair on a
-  grid exactly, and runs in seconds. It has no `--tune`, only `--holdout-manifest`.
-- **Off-target bins only:** `make_pooled_overlap_manifest.sh` →
-  `compare_wes_wgs_overlap_grad_pooled.py` (one WES + one WGS threshold, no CNVkit,
-  no clusters, no holdout, and it doesn't drop `mask_rejected` windows).
+`compare_wes_wgs_overlap_grad_pooled_on_off.py` takes the same inputs and
+`--experiments exp2_cnlike`, scores every threshold pair on a grid exactly, and runs in
+seconds. It has no `--tune`, only a train / holdout split: build the manifests with
+`make_pooled_depmap_manifest.sh` (same flags as step 9, without `--eval-frac`) and pass
+`--holdout-manifest`. SLURM: `slurm/compare_wes_wgs_overlap_grad_pooled_on_off_slurm.sh`.
 
 ---
 
@@ -478,11 +480,11 @@ pattern/columns, `--experiments`, and `TUNE` to match the command above.
 1. **`compute_window_covariates.py`**: `import numpy as np` was swallowed by a damaged
    docstring, so `compute_gap_covariates` fails with `NameError`. Add the import at the
    top of the file.
-2. **`compare_wes_wgs_overlap.py`** crashes at line 190 (`.dropna()` on a numpy array;
-   fix by wrapping in `pd.Series(...)`). Even when fixed, its grid has no bounds on the
-   fraction of bins called and can return near-trivial thresholds. Its helper functions
-   are still imported by the step 10 scripts, so keep the file.
-3. **`scaling_WES_CCLE_slurm.sh`** calls `scale_WES_tracks_withmatchedWGS_080226.py`,
+2. **`compare_wes_wgs_overlap.py`** is kept as a helper library: steps 8 and 10 import
+   its loading, rebinning, masking and CN-like functions. Don't run it directly. Its own
+   grid search crashes at line 190 (`.dropna()` on a numpy array) and, even when fixed,
+   has no bounds on the fraction of bins called.
+3. **`slurm/scaling_WES_CCLE_slurm.sh`** calls `scale_WES_tracks_withmatchedWGS_080226.py`,
    which isn't in the repo. Point it at `scale_WES_tracks_withmatchedWGS.py`. It also
    sets `TEMP_DIR="./"`, which leaves mosdepth files in the working directory.
 4. **MAPQ mismatch:** the PoN uses MAPQ ≥ 20 (hardcoded in `count_matrix_WGS.py`); the
@@ -490,16 +492,16 @@ pattern/columns, `--experiments`, and `TUNE` to match the command above.
 5. **On-target defaults:** the step 9 manifest builders and the step 10 SLURM scripts
    default to the older mosdepth on-target files and columns. Pass the CNVkit pattern
    and columns.
-6. **Recurrent-mask script names:** only the `_wgstreemodel` and `_bayes` versions of
-   `optimize_recurrent_amplification_threshold*.py` write
-   `best_combo_recurrent_orange_overlap.csv`. The plain version does not. The default
-   `--max-recurrent-fraction` is 0.15; the SLURM runner uses 0.5.
+6. **Recurrent-mask defaults:** `--max-recurrent-fraction` defaults to 0.15 in the
+   script, but the SLURM runner (and the step 6 command above) uses 0.5.
 7. **CN-like scale:** the step 10 script's docstring says the CN-like scale factor is
    "normally 2". With this repo's `cn_like_from_track` it is 1 (depth ÷ mean). The value
    used is printed at start-up.
-8. **Hardcoded paths:** SLURM scripts and wrappers contain cluster-specific paths
+8. **Hardcoded paths:** everything in `slurm/` contains cluster-specific paths
    (`/home/sspandau/...`, `/metropolis/...`, `/nucleus/...`, `/pedigree2/...`) and conda
-   env names (`wes2wgs`, `wes_cnv`, `cfamp`). Edit them before use.
+   env names (`wes2wgs`, `wes_cnv`, `cfamp`). Edit them before use. The step 9 manifest
+   builders also default `--ontarget-root` / `--offtarget-root` to cluster paths, so
+   always pass them.
 
 ---
 
@@ -507,18 +509,22 @@ pattern/columns, `--experiments`, and `TUNE` to match the command above.
 
 Not part of the core path above:
 
-- Other threshold searches: `compare_wes_wgs_overlap_grad.py` (per sample),
-  `compare_wes_wgs_overlap_bayes*.py` (needs `scikit-optimize`),
-  `make_pooled_depmap_manifest.sh` (train / holdout manifests)
 - Recurrent-region tools: `find_recurrent_novel_amplifications_binlevel.py` (the per-bin
   caller that step 6 imports; can also be run on its own for one setting)
 - Clustering analysis: `analyze_cluster_tightness.py`, `compare_wes_wgs_clusters.py`,
-  `filterSVs_bycluster.py`, `wrapper_*genomic_cluster*.sh`
+  `filterSVs_bycluster.py` (batch submission: `slurm/wrapper_*genomic_cluster*.sh`)
 - Plotting / diagnostics: `plot_*.py`, `pooled_grad_on_off_plots.py`,
-  `replot_optimization_histograms.py`, `diagnose_missing_orange_bins.py`, `myc_amplicon_bins.py`
-- Manifest builders: `build_ccle_manifest.py`, `make_pooled_overlap_manifest.sh`
+  `replot_optimization_histograms.py`, `diagnose_missing_orange_bins.py`, `myc_amplicon_bins.py`,
+  `wes_wgs_signal_concordance.py`
+- Manifest builders: `build_ccle_manifest.py` (sample / WES BAM / WGS BAM table),
+  `make_pooled_depmap_manifest.sh` (train / holdout manifests for the exact-grid alternative)
 - Tree-model experiments: `prepare_feats_wgs_treemodel.py`, `train_wgs_depth_treemodel.py`
+- Example: `bash scripts/run_example.sh` (from the repo root) runs the clustering step on
+  `scripts/example_data/`. `scripts/ncih889_own_ecdna_intervals.csv` holds NCI-H889 ecDNA
+  intervals used for plotting.
 
-Earlier versions and archived work (the mosdepth on-target route, older scaling
-scripts, `scripts/archive/` and the pooled GAM bias model in `models/`) are kept on the
-`genomequery_dev` branch and are not part of `main`.
+Earlier versions and archived work are kept on the `genomequery_dev` branch and are
+not part of `main`: the mosdepth on-target route, older scaling scripts,
+`scripts/archive/`, the pooled GAM bias model in `models/`, the per-sample and Bayesian
+overlap searches (`compare_wes_wgs_overlap_grad.py`, `_grad_pooled.py`, `_bayes*.py`),
+and the plain and Bayesian recurrent-region optimizers.

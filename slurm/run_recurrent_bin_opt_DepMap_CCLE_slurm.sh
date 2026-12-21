@@ -10,7 +10,7 @@
 #   mkdir -p /home/sspandau/logs
 #
 # Submit from anywhere (PROJECT_DIR is set explicitly below):
-#   sbatch ~/WES2WGS_CNscaling/scripts/run_recurrent_bin_opt_DepMap_CCLE_slurm.sh
+#   sbatch ~/WES2WGS_CNscaling/slurm/run_recurrent_bin_opt_DepMap_CCLE_slurm.sh
 
 set -euo pipefail
 

@@ -39,7 +39,7 @@ for SAMPLE_DIR in "$WES_ROOT"/*/; do
     fi
 
     echo "Submitting clustering job for sample: $SAMPLE"
-    sbatch /home/sspandau/WES2WGS_CNscaling/scripts/genomic_cluster_CCLE_slurm.sh \
+    sbatch /home/sspandau/WES2WGS_CNscaling/slurm/genomic_cluster_CCLE_slurm.sh \
         "$TSV_FILE" \
         "$MASK_REGIONS" \
         "$MATCHED_WGS_FILE" \

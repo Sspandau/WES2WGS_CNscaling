@@ -22,7 +22,7 @@ WES_PATTERN="*_off_target_copy_ratios.tsv"        # found anywhere below each sa
 MASK_REGIONS="${1:-/metropolis/projects/sspandau/depmap/recurrent_bins_search/best_combo_recurrent_orange_overlap.csv}"
 WGS_COLUMN="${2:-wgs_tumor_depth}"                # WGS column inside the same TSV
 
-CLUSTER_SCRIPT="/home/sspandau/WES2WGS_CNscaling/scripts/genomic_cluster_CCLE_slurm.sh"
+CLUSTER_SCRIPT="/home/sspandau/WES2WGS_CNscaling/slurm/genomic_cluster_CCLE_slurm.sh"
 MANIFEST="${MANIFEST:-/metropolis/projects/sspandau/depmap/genomic_cluster_manifest.tsv}"
 DRY_RUN="${DRY_RUN:-0}"
 # --------------------------------------------------------------------------

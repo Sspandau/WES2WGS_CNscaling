@@ -25,7 +25,7 @@ REBIN_TO="${2:-25000}"                            # "none" to skip rebinning
 MAX_GAP="${3:-2}"                                 # fixed gap in bins, or "auto"
 MIN_REL_CN="${4:-3}"                              # floor for "high" (x mean depth), or "none"
 
-CLUSTER_SCRIPT="/home/sspandau/WES2WGS_CNscaling/scripts/genomic_cluster_WGS_slurm.sh"
+CLUSTER_SCRIPT="/home/sspandau/WES2WGS_CNscaling/slurm/genomic_cluster_WGS_slurm.sh"
 MANIFEST="${MANIFEST:-/metropolis/projects/sspandau/depmap/genomic_cluster_WGS_manifest.tsv}"
 DRY_RUN="${DRY_RUN:-0}"
 # --------------------------------------------------------------------------

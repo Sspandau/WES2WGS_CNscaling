@@ -9,7 +9,7 @@
 ROOT="${1:-/home/sspandau/CCLE_WXS/WES2WGS_CCLE}"
 WGS_COLUMN="${2:-wgs_tumor_depth}"
 REBIN_TO="${3:-25000}"
-SLURM_SCRIPT=/home/sspandau/WES2WGS_CNscaling/scripts/genomic_cluster_WGS_slurm.sh
+SLURM_SCRIPT=/home/sspandau/WES2WGS_CNscaling/slurm/genomic_cluster_WGS_slurm.sh
 
 mkdir -p /home/sspandau/logs
 
