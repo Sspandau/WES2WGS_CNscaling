@@ -1,0 +1,33 @@
+# Conda environment for the WES2WGS_CNscaling pipeline (the `wes2wgs` env the SLURM scripts activate).
+#
+#   conda env create -f environment.yml      # or: mamba env create -f environment.yml
+#   conda activate wes2wgs
+#
+# To update an existing env from this file:  conda env update -n wes2wgs -f environment.yml --prune
+#
+# CNVkit (step 8) is run separately and is not included here; install it in its own env.
+
+name: wes2wgs
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - python=3.12
+
+  # core numerics and plotting (all scripts)
+  - numpy>=1.26
+  - pandas>=2.1
+  - scipy>=1.11
+  - statsmodels>=0.14      # LOESS GC correction (count_matrix_WGS.py, scale_WES_tracks_withmatchedWGS.py)
+  - scikit-learn>=1.3      # SVD panel of normals (WGS2PoN.py), clustering and tree models
+  - matplotlib>=3.8
+
+  # genomic intervals
+  - pybedtools>=0.9        # windows, GC, mappability, distance to target
+  - bedtools>=2.31         # used by pybedtools
+  - mosdepth>=0.3.6        # WES / WGS window depth (steps 3 and 5)
+  - samtools>=1.18         # `samtools faidx` to index the reference FASTA
+
+  # optional: tree-model experiments (prepare_feats_wgs_treemodel.py, train_wgs_depth_treemodel.py)
+  - lightgbm>=4.0
+  - joblib

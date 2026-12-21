@@ -187,8 +187,8 @@ def compute_overlap_for_thresholds(wes_vals, wgs_vals, wes_thresh, wgs_thresh, c
     else:
         overlap = n_inter / min(n_wes, n_wgs)
 
-    wes_real = np.asarray(pd.to_numeric(wes_vals, errors="coerce").dropna())
-    wgs_real = np.asarray(pd.to_numeric(wgs_vals, errors="coerce").dropna())
+    wes_real = np.asarray(pd.to_numeric(pd.Series(np.asarray(wes_vals).ravel()), errors="coerce").dropna())
+    wgs_real = np.asarray(pd.to_numeric(pd.Series(np.asarray(wgs_vals).ravel()), errors="coerce").dropna())
     has_real_amp = bool((wes_real > cn_floor).any() or (wgs_real > cn_floor).any())
     if has_real_amp:
         if n_wes == 0 and n_wgs == 0:

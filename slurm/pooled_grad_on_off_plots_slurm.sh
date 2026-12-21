@@ -16,7 +16,10 @@ export PYTHONPATH="$S${PYTHONPATH:+:$PYTHONPATH}"
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONUNBUFFERED=1
 
 # --requested-only: just the figures in <run>/figures/requested/ (drop it to also make the general diagnostics)
+# This job re-analyzes a run made from the older mosdepth on-target files, so it pins
+# their column names (the scripts now default to the CNVkit columns wes_depth / wgs_depth).
 python3 "$S/pooled_grad_on_off_plots.py" --run-dir "$R" \
+  --ontarget-wes-column raw_wes_depth --ontarget-wgs-column wgs_tumor_depth \
   --search-script "$S/compare_wes_wgs_overlap_grad_pooled_on_off_tuning.py" \
   --mask-regions /metropolis/projects/sspandau/depmap/best_combo_recurrent_orange_overlap_093026.csv \
   --compare-mask /metropolis/projects/sspandau/depmap/recurrent_bins_search/best_combo_recurrent_orange_overlap.csv \

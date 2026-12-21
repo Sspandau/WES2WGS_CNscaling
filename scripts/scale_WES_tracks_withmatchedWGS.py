@@ -8,11 +8,6 @@ import numpy as np
 import pybedtools
 import statsmodels.api as sm
 from scipy.spatial import KDTree
-from sklearn.ensemble import StackingRegressor, RandomForestRegressor
-from sklearn.linear_model import Ridge
-from sklearn.svm import SVR
-from sklearn.model_selection import cross_validate, GroupKFold, cross_val_predict
-from lightgbm import LGBMRegressor
 
 '''
 Script that scales WES off-target depth to WGS-comparable copy ratios using
@@ -34,7 +29,7 @@ decode CRAM inputs from directly -- no behavior change for BAM inputs, and no
 behavior change at all if --reference_fasta is omitted.
 '''
 
-def run_mosdepth(bam_path, bed_path, output_prefix, threads=4, min_mapq=15, reference_fasta=None):
+def run_mosdepth(bam_path, bed_path, output_prefix, threads=4, min_mapq=20, reference_fasta=None):
     """
     Runs mosdepth to pull clean window read counts.
     Filters: MAPQ >= min_mapq (excludes individual reads with low mapping
@@ -174,8 +169,15 @@ def apply_pon_multivariate_loess_correction(raw_wes_depth, pon_median, offtarget
 
 def apply_pon_multivariate_lr(raw_wes_depth, pon_median, wgs_tumor_depth, offtarget_gc, chr, dist_to_target):
     """
-    Stacking regressor to predict wgs depth from wes depth, pon median, offtarget_gc and distance to target
+    Stacking regressor to predict wgs depth from wes depth, pon median, offtarget_gc and distance to target.
+    Experimental and not called by main(); its dependencies (scikit-learn, LightGBM) are imported
+    here so the LOESS path doesn't need them.
     """
+    from sklearn.ensemble import StackingRegressor, RandomForestRegressor
+    from sklearn.linear_model import Ridge
+    from sklearn.svm import SVR
+    from sklearn.model_selection import cross_validate, GroupKFold, cross_val_predict
+    from lightgbm import LGBMRegressor
 
     #define base models for stack
     base_models = [
@@ -254,10 +256,11 @@ def main():
                         "without internet egress.")
     p.add_argument("-t", metavar="INT", type=int,
                    default=4, help="Threads per mosdepth run")
-    p.add_argument("--min_mapq", metavar="INT", type=int, default=15,
+    p.add_argument("--min_mapq", metavar="INT", type=int, default=20,
                    help="Minimum per-read mapping quality (MAPQ) passed to mosdepth. "
                         "Reads below this are excluded from depth counting entirely, "
-                        "before any window-level aggregation. Default: 15")
+                        "before any window-level aggregation. Default: 20, matching the "
+                        "MAPQ filter count_matrix_WGS.py uses to build the PoN")
     p.add_argument("--output_dir", required=True,
                    help="Output directory for per-sample copy ratio TSVs")
     p.add_argument("--temp_dir", required=True,

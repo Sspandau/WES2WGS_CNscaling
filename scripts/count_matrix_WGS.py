@@ -1,4 +1,5 @@
 import os
+import sys
 import glob
 import argparse
 import subprocess
@@ -177,6 +178,7 @@ def main():
 
     # Dictionary to save raw scales for Option 2 reconstruction
     raw_medians_dict = {}
+    skipped_samples = []
 
     for sample in matrix_W.columns:
         raw_depths = matrix_W[sample].copy()
@@ -184,7 +186,8 @@ def main():
         # Part A: Median Autosomal Normalization (Step 2)
         median_autosomal_depth = np.median(raw_depths[autosome_indices])
         if median_autosomal_depth == 0:
-            print(f"    [!] Warning: Sample {sample} has an autosomal median depth of 0. Skipping.")
+            print(f"    [!] Warning: Sample {sample} has an autosomal median depth of 0. Dropping it from the matrix.")
+            skipped_samples.append(sample)
             continue
             
         raw_medians_dict[sample] = median_autosomal_depth
@@ -198,6 +201,13 @@ def main():
         # Re-center the corrected data so the global autosomal median returns exactly to 1.0
         final_recenter_factor = np.median(gc_corrected_depths[autosome_indices])
         matrix_W[sample] = gc_corrected_depths / final_recenter_factor
+
+    # Drop samples that couldn't be normalized, so the matrix and .scales file list the same samples
+    if skipped_samples:
+        matrix_W = matrix_W.drop(columns=skipped_samples)
+    if matrix_W.shape[1] == 0:
+        print("[-] Error: no samples left after normalization (all had autosomal median depth 0).", file=sys.stderr)
+        sys.exit(1)
 
     # 5. MATRIX EXPORT
     final_output_df = window_coordinates_df[['chrom', 'start', 'end']].copy()

@@ -17,20 +17,26 @@ agrees with WGS.
 
 **Repository layout**
 
-| Folder | Contents |
+| Path | Contents |
 |---|---|
 | `scripts/` | the pipeline scripts (all commands below run these) |
 | `slurm/` | SLURM job scripts and batch-submission wrappers for the lab cluster. They contain hardcoded cluster paths and conda env names; edit them before use. |
 | `data/` | bundled reference files (`GRCh38_chr_size.tsv`, `v5_offtargets_25kb.bed`) |
+| `environment.yml` | conda environment (`wes2wgs`) for the pipeline |
 
 ---
 
 ## Requirements
 
-- Python 3 with `pandas`, `numpy`, `scipy`, `statsmodels`, `scikit-learn`, `lightgbm`,
-  `pybedtools`, `matplotlib`
-  (`lightgbm` is imported by `scale_WES_tracks_withmatchedWGS.py` even though the LOESS path doesn't use it)
-- `mosdepth` and `bedtools` on `PATH`
+- The `wes2wgs` conda environment (Python, pybedtools, bedtools, mosdepth, samtools and
+  the Python libraries):
+
+  ```bash
+  conda env create -f environment.yml     # or: mamba env create -f environment.yml
+  conda activate wes2wgs
+  ```
+
+- CNVkit, in its own environment (step 8)
 - GRCh38 reference FASTA with a `.fai` index
 - Capture bait/target BED (original, unpadded), accessible-regions BED
   (e.g. CNVkit `access-5kb`), centromere BED, mappability bedgraph (e.g. Umap k100)
@@ -105,7 +111,6 @@ python3 $S/compute_window_covariates.py \
 
 Writes `window_id, chrom, start, end, gc_pct, mappability, dist_to_target, gap_size,
 gap_fraction, log_gap_size`. The PoN uses `mappability` and `dist_to_target`.
-(Needs a one-line fix first. See *Known issues*.)
 
 ### 3. Build the normal WGS depth matrix
 
@@ -171,7 +176,7 @@ python3 $S/scale_WES_tracks_withmatchedWGS.py \
 - `--wes_dir` processes **every** `*.bam` in the folder and names each output after the
   BAM basename up to the first `.`. Use one sample per output folder, named after the sample.
 - `--reference_fasta` is needed when the WGS input is a CRAM.
-- `--min_mapq 20` matches the PoN (the script's default is 15).
+- `--min_mapq 20` (the default) matches the MAPQ filter used for the PoN.
 - Keep `--temp_dir` outside the repo. mosdepth writes several files per sample there.
 
 **Output: `<name>_off_target_copy_ratios.tsv`**
@@ -193,7 +198,7 @@ python3 $S/scale_WES_tracks_withmatchedWGS.py \
 | `log2_ratio` | log2 of `depth_scaled_ratio` (NaN where `mask_rejected = 1`) |
 
 SLURM: `slurm/scaling_WES_CCLE_slurm.sh <SAMPLE>` / `slurm/wrapper_scaling_WES_ccle.sh`
-(edit hardcoded paths first, and see *Known issues*).
+(edit hardcoded paths first).
 
 ### 6. Find recurrent regions to mask (cohort)
 
@@ -354,8 +359,11 @@ Writes `manifests/pooled.{train,eval,test,all,problems}.tsv` with columns
 `sample, ontarget_input, offtarget_input, offtarget_clusters`. Check
 `pooled.problems.tsv` for samples that were left out and why.
 
-The default pattern and columns (`*_on_target_depth.tsv`, `raw_wes_depth`,
-`wgs_tumor_depth`) are for an older mosdepth-based on-target format. Always pass the CNVkit flags above.
+The CNVkit pattern and columns shown are the defaults; they're spelled out so the
+command still works if the defaults change. To use the older mosdepth on-target files
+instead, pass `--ontarget-pattern '*_on_target_depth.tsv' --ontarget-wes-column
+raw_wes_depth --ontarget-wgs-column wgs_tumor_depth` here and the same two column flags
+in step 10.
 
 ### 10. Tune and fit the `exp2_cnlike` threshold
 
@@ -461,9 +469,10 @@ two depth cutoffs (region means are in `samples_used_*.tsv`):
   shared threshold isn't treating the two regions equally.
 
 SLURM: `slurm/compare_wes_wgs_overlap_grad_pooled_on_off_tuning_slurm.sh` (and the
-`filterall` variant) runs steps 9–10. As written it uses the older mosdepth on-target columns,
-all three experiments and a 288- or 432-combination grid. Edit the on-target
-pattern/columns, `--experiments`, and `TUNE` to match the command above.
+`filterall` variant) runs steps 9–10 with the CNVkit on-target columns. Before submitting, set
+`ONTARGET_ROOT` to the folder holding your `<S>/<S>_ontarget_cnvkit.tsv` files, and edit
+`--experiments` and `TUNE` to match the command above (as written it runs all three
+experiments over a 288- or 432-combination grid).
 
 ### Alternative: exact grid instead of gradient descent
 
@@ -475,33 +484,53 @@ seconds. It has no `--tune`, only a train / holdout split: build the manifests w
 
 ---
 
-## Known issues
+## Notes
 
-1. **`compute_window_covariates.py`**: `import numpy as np` was swallowed by a damaged
-   docstring, so `compute_gap_covariates` fails with `NameError`. Add the import at the
-   top of the file.
-2. **`compare_wes_wgs_overlap.py`** is kept as a helper library: steps 8 and 10 import
-   its loading, rebinning, masking and CN-like functions. Don't run it directly. Its own
-   grid search crashes at line 190 (`.dropna()` on a numpy array) and, even when fixed,
-   has no bounds on the fraction of bins called.
-3. **`slurm/scaling_WES_CCLE_slurm.sh`** calls `scale_WES_tracks_withmatchedWGS_080226.py`,
-   which isn't in the repo. Point it at `scale_WES_tracks_withmatchedWGS.py`. It also
-   sets `TEMP_DIR="./"`, which leaves mosdepth files in the working directory.
-4. **MAPQ mismatch:** the PoN uses MAPQ ≥ 20 (hardcoded in `count_matrix_WGS.py`); the
-   scaling script defaults to 15. Pass `--min_mapq 20`.
-5. **On-target defaults:** the step 9 manifest builders and the step 10 SLURM scripts
-   default to the older mosdepth on-target files and columns. Pass the CNVkit pattern
-   and columns.
-6. **Recurrent-mask defaults:** `--max-recurrent-fraction` defaults to 0.15 in the
-   script, but the SLURM runner (and the step 6 command above) uses 0.5.
-7. **CN-like scale:** the step 10 script's docstring says the CN-like scale factor is
-   "normally 2". With this repo's `cn_like_from_track` it is 1 (depth ÷ mean). The value
-   used is printed at start-up.
-8. **Hardcoded paths:** everything in `slurm/` contains cluster-specific paths
-   (`/home/sspandau/...`, `/metropolis/...`, `/nucleus/...`, `/pedigree2/...`) and conda
-   env names (`wes2wgs`, `wes_cnv`, `cfamp`). Edit them before use. The step 9 manifest
-   builders also default `--ontarget-root` / `--offtarget-root` to cluster paths, so
-   always pass them.
+- **`compare_wes_wgs_overlap.py`** is a helper library: steps 8 and 10 import its
+  loading, rebinning, masking and CN-like functions. It can still be run on its own for
+  one sample, but its grid search has no bounds on the fraction of bins called and can
+  return near-trivial thresholds, so use the step 10 search instead.
+- **Recurrent-mask defaults:** `--max-recurrent-fraction` defaults to 0.15 in the step 6
+  script; the SLURM runner (and the step 6 command above) uses 0.5.
+- **Hardcoded paths:** everything in `slurm/` contains cluster-specific paths
+  (`/home/sspandau/...`, `/metropolis/...`, `/nucleus/...`, `/pedigree2/...`) and conda
+  env names (`wes2wgs`, `cfamp`). Edit them before use. The step 9 manifest builders also
+  default `--ontarget-root` / `--offtarget-root` to cluster paths, so always pass them.
+- **CNVkit** (step 8) runs in its own environment and isn't part of `environment.yml`.
+
+## Changes in this version
+
+Fixes that can change results compared with earlier runs:
+
+- **MAPQ:** `scale_WES_tracks_withmatchedWGS.py` now defaults to `--min_mapq 20`, the
+  same filter the PoN uses (`count_matrix_WGS.py`). It was 15, so off-target depths from
+  earlier runs counted some reads with MAPQ 15–19 that the PoN excluded.
+- **Zero-depth normals:** `count_matrix_WGS.py` now drops a normal sample whose autosomal
+  median depth is 0. Before, the sample stayed in the matrix unnormalized, and
+  `WGS2PoN.py` then failed looking up its scale.
+- **Tied targets:** `compute_window_covariates.py` now keeps one nearest target per window
+  when two targets are equally close. Before, ties could duplicate windows in the
+  covariate table. It also stops with an error if the row count doesn't match the windows.
+- **On-target defaults:** the step 9 manifest builders and the step 10 search scripts
+  (plus `myc_amplicon_bins.py` and `pooled_grad_on_off_plots.py`) now default to the
+  CNVkit files and columns (`*_ontarget_cnvkit.tsv`, `wes_depth`, `wgs_depth`). The
+  plotting and MYC SLURM jobs, which re-analyze runs made from the older mosdepth
+  on-target files, pass the old column names explicitly.
+
+Fixes that don't change results:
+
+- `compute_window_covariates.py`: restored the `numpy` import that a damaged docstring had
+  swallowed (the gap covariates failed with `NameError`).
+- `compare_wes_wgs_overlap.py`: fixed the crash in its grid search (`.dropna()` on a numpy array).
+- `scale_WES_tracks_withmatchedWGS.py`: scikit-learn and LightGBM are now imported only by
+  the unused stacking-model function, so the LOESS path doesn't need them.
+- `WGS2PoN.py`: clear error if the `.scales` file is missing a sample in the matrix.
+- Step 10 scripts: the CN-like scale is documented as 1 (depth ÷ region mean), which is
+  what `cn_like_from_track` gives; the fallback if probing fails is now 1, not 2.
+- `slurm/scaling_WES_CCLE_slurm.sh`: calls `scale_WES_tracks_withmatchedWGS.py` (it named
+  a file that doesn't exist), writes mosdepth files to `<output_dir>/tmp` instead of the
+  current folder, and passes `--min_mapq 20`. `slurm/wrapper_scaling_WES_ccle.sh` now
+  submits the job script next to it, wherever it's run from.
 
 ---
 

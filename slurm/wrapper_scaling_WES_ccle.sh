@@ -3,8 +3,11 @@
 # Base directory containing the WES samples
 WES_BASE_DIR="/pedigree2/cui/CCLE_WXS"
 
-# Ensure the logs directory exists for Slurm output
-mkdir -p logs
+# The job script writes its logs to /home/sspandau/logs; SLURM won't create it
+mkdir -p /home/sspandau/logs
+
+# Submit the job script that sits next to this wrapper, wherever it is run from
+JOB_SCRIPT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/scaling_WES_CCLE_slurm.sh"
 
 # Loop through all directories in the base folder
 for dir in "$WES_BASE_DIR"/*/; do
@@ -20,6 +23,6 @@ for dir in "$WES_BASE_DIR"/*/; do
 
     # Submit the Slurm job, passing the sample name as the first argument
     echo "Submitting job for sample: $SAMPLE"
-    sbatch scaling_WES_CCLE_slurm.sh "$SAMPLE"
+    sbatch "$JOB_SCRIPT" "$SAMPLE"
 
 done

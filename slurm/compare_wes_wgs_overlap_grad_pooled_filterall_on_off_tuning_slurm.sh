@@ -33,7 +33,7 @@ SCRIPTS_DIR="${PROJECT_DIR}/scripts"
 SEARCH_SCRIPT="${SCRIPTS_DIR}/compare_wes_wgs_overlap_grad_pooled_on_off_tuning.py"
 MANIFEST_BUILDER="${SCRIPTS_DIR}/build_pooled_manifest_depmap_tuning.sh"      # python script (run with python3)
 
-ONTARGET_ROOT="/metropolis/projects/sspandau/depmap/wes/ontarget_output"
+ONTARGET_ROOT="/metropolis/projects/sspandau/depmap/wes/ontarget_output"     # set to the folder holding <S>/<S>_ontarget_cnvkit.tsv (extract_on_target_depth.py)
 OFFTARGET_ROOT="/metropolis/projects/sspandau/depmap/wes/scaled_output"
 
 # Recurrent-bin mask
@@ -115,7 +115,7 @@ python3 "$SEARCH_SCRIPT" \
   --mask-regions "$MASK_REGIONS" \
   --keep-masked-in-clusters "$KEEP_MASKED_IN_CLUSTERS" \
   --cluster-exclude-labels "-1,noise" --missing-clusters skip \
-  --ontarget-wes-column raw_wes_depth --ontarget-wgs-column wgs_tumor_depth \
+  --ontarget-wes-column wes_depth --ontarget-wgs-column wgs_depth \
   --offtarget-wes-column predicted_loess_upscale_depth --offtarget-wgs-column wgs_tumor_depth \
   --target-bin-size 25000 \
   --experiments exp1_raw,exp1_cnlike,exp2_cnlike --metrics jaccard,overlap \

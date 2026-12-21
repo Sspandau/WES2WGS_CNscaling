@@ -12,8 +12,8 @@ ORDER OF OPERATIONS (per sample)
   2. Apply the recurrent-bin mask (compare_wes_wgs_overlap.apply_mask_regions_to_df).
   3. Compute CN-like values SEPARATELY per region and per track:
         CN-like = scale x depth / region_mean
-     where scale is the constant used by your cn_like_from_track (probed at start-up,
-     normally 2) and region_mean is taken over that region's rebinned bins BEFORE any
+     where scale is the constant used by cn_like_from_track (probed at start-up; 1 with
+     this repo's compare_wes_wgs_overlap.py, i.e. depth / region_mean) and region_mean is taken over that region's rebinned bins BEFORE any
      masking or cluster filtering:
         on-target : mean of ALL on-target bins            (--ontarget-cn-mean all)
         off-target: mean of off-target bins with depth > 0 (--offtarget-cn-mean positive)
@@ -214,14 +214,13 @@ def resolve_cluster_file(sample, manifest_value, glob_template):
 
 def cn_scale_factor():
     """Constant your compare_wes_wgs_overlap.cn_like_from_track multiplies value/mean by
-    (e.g. 2 for a diploid-baseline CN-like scale). Probed once on a constant track so this
-    script uses YOUR convention for the scale, while the mean it divides by is defined
-    explicitly below."""
+    (1 with this repo's compare_wes_wgs_overlap.py). Probed once on a constant track so this
+    script follows that convention, while the mean it divides by is defined explicitly below."""
     try:
         c = float(np.nanmedian(cn_like_from_track(pd.Series([3.0, 3.0, 3.0, 3.0])).to_numpy(dtype=float)))
-        return c if np.isfinite(c) and c > 0 else 2.0
+        return c if np.isfinite(c) and c > 0 else 1.0
     except Exception:
-        return 2.0
+        return 1.0
 
 
 CN_SCALE = cn_scale_factor()
@@ -580,8 +579,8 @@ def main():
     p.add_argument("--manifest", required=True,
                    help="TSV: sample, ontarget_input, offtarget_input [, offtarget_clusters] -- search is fit on these")
     p.add_argument("--holdout-manifest", default=None, help="Same columns; scored only, never searched on")
-    p.add_argument("--ontarget-wes-column", default="raw_wes_depth")
-    p.add_argument("--ontarget-wgs-column", default="wgs_tumor_depth")
+    p.add_argument("--ontarget-wes-column", default="wes_depth")
+    p.add_argument("--ontarget-wgs-column", default="wgs_depth")
     p.add_argument("--offtarget-wes-column", default="predicted_loess_upscale_depth")
     p.add_argument("--offtarget-wgs-column", default="wgs_tumor_depth")
     p.add_argument("--offtarget-qc-column", default="mask_rejected",

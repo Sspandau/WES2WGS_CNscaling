@@ -1,66 +1,52 @@
+#!/usr/bin/env python3
+"""
+Compute per-window covariates for the off-target windows (step 2 of the pipeline).
+
+  - gc_pct         : GC fraction of the window (bedtools nuc)
+  - mappability    : mean mappability score in the window (0-1), from a
+                     mappability bedgraph/bed track (e.g. Umap/Bismap k100
+                     single-read mappability, or GEM mappability converted
+                     to bedgraph)
+  - dist_to_target : distance in bp from the window midpoint to the nearest
+                     bait/target interval (0 if overlapping, though off-target
+                     windows should not overlap targets given step 1's
+                     exclusion mask)
+  - gap_size       : span (bp) of the target-free interval the window sits
+                     inside, i.e. the distance between the nearest upstream
+                     target's end and the nearest downstream target's start
+  - gap_fraction   : dist_to_target / gap_size, the window's relative position
+                     within its flanking-target gap. Raw dist_to_target
+                     conflates "how deep into a desert" with "how big is the
+                     desert"; this separates the two.
+  - log_gap_size   : log1p(gap_size), desert size on its own, which may
+                     correlate with mappability/repeat content.
+
+gap_size / gap_fraction / log_gap_size are NaN where a window has no flanking
+target on one side (e.g. near a chromosome end).
+
+WGS2PoN.py carries mappability and dist_to_target into the panel of normals.
+
+Output is a single TSV keyed on window_id (chrom:start-end).
+
+    python3 compute_window_covariates.py \
+      --windows_bed offtargets.bed \
+      --reference GRCh38_no_alt.fa \
+      --mappability_bedgraph k100.umap.bedgraph \
+      --targets original_targets.bed \
+      --output offtargets.covariates.tsv
+"""
+
 import os
 import sys
 import argparse
+
+import numpy as np
 import pandas as pd
 import pybedtools
 
-'''
-Computes per-off-target-window covariates used by the pooled multi-covariate
-bias model (train_pooled_bias_model.py / apply_pooled_bias_model.py):
-
-  - gc_pct              : GC fraction of the window (bedtools nuc)
-  - mappability         : mean mappability score in the window (0-1), from a
-                        import os
-                        import sys
-                        import argparse
-                        import pandas as pd
-                        import numpy as np
-                        import pybedtools
-
-
-Computes per-off-target-window covariates used by the pooled multi-covariate
-                        bias model (train_pooled_bias_model.py / apply_pooled_bias_model.py):
-
-                          - gc_pct              : GC fraction of the window (bedtools nuc)
-                          - mappability         : mean mappability score in the window (0-1), from a
-                                                   mappability bedgraph/bed track (e.g. Umap/Bismap
-                                                   k100 single-read mappability, or GEM mappability
-                                                   converted to bedgraph)
-                          - dist_to_target      : distance in bp from window midpoint to the nearest
-                                                   bait/target interval (0 if overlapping, though
-                                                   off-target windows should not overlap targets
-                                                   given Step 1's exclusion mask)
-                          - gap_size            : span (bp) of the target-free interval the window
-                                                   sits inside -- distance between the nearest
-                                                   upstream target's end and the nearest downstream
-                                                   target's start
-                          - gap_fraction        : dist_to_target / gap_size -- the window's relative
-                                                   position within its flanking-target gap. Raw
-                                                   dist_to_target conflates "how deep into a desert"
-                                                   with "how big is the desert"; this decouples them,
-                                                   so e.g. 5kb from a target means something very
-                                                   different in a 6kb gap than in a 200kb one.
-                          - log_gap_size         : log1p(gap_size) -- desert size on its own, which
-                                                   may correlate with mappability/repeat content
-                                                   independent of where the window sits within it.
-                                                   gap_size/gap_fraction/log_gap_size are NaN where a
-                                                   window has no flanking target on one side (e.g.
-                                                   near a chromosome end) -- there's no bounded gap
-                                                   to normalize against there.
-
-                        Output is a single TSV keyed on window_id (chrom:start-end), so it can be
-                        merged into the training table or the per-sample apply step by index.
-
-                        python3 compute_window_covariates.py \
-                          --windows_bed v5_offtargets.bed \
-                          --reference GRCh38_no_alt.fa \
-                          --mappability_bedgraph k100.umap.bedgraph \
-                          --targets original_targets.bed \
-                          --output v5_offtargets.covariates.tsv
-'''
 
 def compute_gc(windows_bed_path, reference_fasta_path):
-    print(f"[+] Computing GC%% via bedtools nuc...")
+    print(f"[+] Computing GC% via bedtools nuc...")
     windows_bed = pybedtools.BedTool(windows_bed_path)
     nuc_bed = windows_bed.nucleotide_content(fi=reference_fasta_path)
     df_nuc = pd.read_csv(nuc_bed.fn, sep='\t', header=0)
@@ -97,7 +83,7 @@ def compute_dist_to_target(windows_bed_path, targets_bed_path):
     print(f"[+] Computing distance-to-nearest-target via bedtools closest...")
     windows = pybedtools.BedTool(windows_bed_path).sort()
     targets = pybedtools.BedTool(targets_bed_path).sort()
-    closest = windows.closest(targets, d=True)
+    closest = windows.closest(targets, d=True, t="first")  # one row per window, even with tied targets
 
     # bedtools closest -d appends ALL target-file columns before the final
     # distance column, so total width = (window cols) + (target cols) + 1.
@@ -170,8 +156,8 @@ def compute_gap_covariates(windows_bed_path, targets_bed_path, chrom_sizes=None)
     windows = pybedtools.BedTool(windows_bed_path).sort()
     targets = pybedtools.BedTool(targets_bed_path).sort()
 
-    upstream = windows.closest(targets, D="ref", id=True)
-    downstream = windows.closest(targets, D="ref", iu=True)
+    upstream = windows.closest(targets, D="ref", id=True, t="first")
+    downstream = windows.closest(targets, D="ref", iu=True, t="first")
 
     def parse_closest(bedtool_result):
         raw = pd.read_csv(bedtool_result.fn, sep='\t', header=None)
@@ -297,6 +283,10 @@ def main():
     out_df = windows_df.merge(mapp_df, on='window_id', how='left') \
                         .merge(dist_df, on='window_id', how='left') \
                         .merge(gap_df, on='window_id', how='left')
+    if len(out_df) != len(windows_df):
+        print(f"[-] Error: covariate table has {len(out_df)} rows for {len(windows_df)} windows "
+              f"(duplicate window_id values in {args.windows_bed}?)")
+        sys.exit(1)
 
     out_df.to_csv(args.output, sep='\t', index=False)
 

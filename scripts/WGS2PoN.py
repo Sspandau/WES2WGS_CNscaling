@@ -78,6 +78,11 @@ def main():
     if os.path.exists(SCALES_FILE):
         print(f"[+] Found raw depth scales profile: {SCALES_FILE}")
         scales_df = pd.read_csv(SCALES_FILE, sep='\t', header=None, index_col=0)
+        missing = [col for col in sample_cols if col not in scales_df.index]
+        if missing:
+            print(f"[-] Error: {SCALES_FILE} has no scale for {missing}. Rebuild the matrix with "
+                  f"count_matrix_WGS.py so the two files match.", file=sys.stderr)
+            sys.exit(1)
         raw_medians = [scales_df.loc[col].values[0] for col in sample_cols]
         raw_medians = np.array(raw_medians)
         W_denoised_raw = W_denoised * raw_medians

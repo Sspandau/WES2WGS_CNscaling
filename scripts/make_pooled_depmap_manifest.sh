@@ -5,8 +5,8 @@ build_pooled_manifest.py
 Builds the manifests for run_pooled_cnlike_shared_clustered.py from the DepMap
 layout:
 
-  on-target : <ontarget-root>/<S>/ontarget_depth_output/<S>_on_target_depth.tsv
-              (needs chrom, start, raw_wes_depth, wgs_tumor_depth)
+  on-target : <ontarget-root>/<S>/<S>_ontarget_cnvkit.tsv  (from extract_on_target_depth.py;
+              found at any depth below <S>/; needs chrom, start, wes_depth, wgs_depth)
   off-target: <offtarget-root>/<S>/offtarget_scaled_output/<S>_off_target_copy_ratios.tsv
               (needs chrom, start, predicted_loess_upscale_depth, wgs_tumor_depth)
   clusters  : <offtarget-root>/<S>/offtarget_scaled_output/<S>_cluster_results/<table>
@@ -68,13 +68,13 @@ def find_cluster_table(sample_dir, pattern):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--ontarget-root", default="/metropolis/projects/sspandau/depmap/wes/ontarget_output")
-    ap.add_argument("--ontarget-pattern", default="*_on_target_depth.tsv")
+    ap.add_argument("--ontarget-pattern", default="*_ontarget_cnvkit.tsv")
     ap.add_argument("--offtarget-root", default="/metropolis/projects/sspandau/depmap/wes/scaled_output")
     ap.add_argument("--offtarget-pattern", default="*_off_target_copy_ratios.tsv")
     ap.add_argument("--cluster-pattern", default="*_cluster_results/*",
                     help="Searched under each off-target sample dir")
-    ap.add_argument("--ontarget-wes-column", default="raw_wes_depth")
-    ap.add_argument("--ontarget-wgs-column", default="wgs_tumor_depth")
+    ap.add_argument("--ontarget-wes-column", default="wes_depth")
+    ap.add_argument("--ontarget-wgs-column", default="wgs_depth")
     ap.add_argument("--offtarget-wes-column", default="predicted_loess_upscale_depth")
     ap.add_argument("--offtarget-wgs-column", default="wgs_tumor_depth")
     ap.add_argument("--allow-missing-clusters", action="store_true",

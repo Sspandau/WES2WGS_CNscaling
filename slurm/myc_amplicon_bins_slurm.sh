@@ -18,7 +18,10 @@ export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONUNBUFFER
 
 [[ -d "$BEDS" ]] || { echo "ERROR: classification BED dir not found: $BEDS" >&2; exit 1; }
 
+# This job re-analyzes a run made from the older mosdepth on-target files, so it pins
+# their column names (the scripts now default to the CNVkit columns wes_depth / wgs_depth).
 python3 "$S/myc_amplicon_bins.py" \
+  --ontarget-wes-column raw_wes_depth --ontarget-wgs-column wgs_tumor_depth \
   --search-script "$S/compare_wes_wgs_overlap_grad_pooled_on_off_tuning.py" \
   --manifest "$R/manifests/pooled.all.tsv" \
   --classification-bed-dir "$BEDS" \
