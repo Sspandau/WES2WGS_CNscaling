@@ -47,7 +47,8 @@ echo "Outputting to: $OUTDIR"
 ARGS=(
     --input "$INPUT_TSV"
     --column "$WGS_COLUMN"
-    --max-gap "$MAX_GAP"
+    --max-gap auto
+    --max-gap-cap "$MAX_GAP"
     --outdir "$OUTDIR"
 )
 if [ "$REBIN_TO" != "none" ]; then

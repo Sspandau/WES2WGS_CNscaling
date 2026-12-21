@@ -127,6 +127,7 @@ def annotate_and_filter(sv_df: pd.DataFrame, target_index: dict, cluster_index: 
     target_status = np.select(
         [n_on_target == 2, n_on_target == 1, n_on_target == 0],
         ["on_target", "half_target", "off_target"],
+        default="off_target",
     )
 
     in_genomic_cluster = in_cluster_A | in_cluster_B
